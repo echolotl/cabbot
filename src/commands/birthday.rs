@@ -3,7 +3,7 @@ use log::{debug, info, warn};
 use serenity::{
     all::{
         CommandInteraction, CommandOptionType, Context, CreateInteractionResponse,
-        CreateInteractionResponseMessage, Permissions, ResolvedOption, ResolvedValue,
+        CreateInteractionResponseMessage, ResolvedOption, ResolvedValue,
     },
     builder::{CreateCommand, CreateCommandOption, EditInteractionResponse},
 };
@@ -37,7 +37,6 @@ static MONTH_NAMES: [&str; 12] = [
 pub fn register() -> CreateCommand {
     CreateCommand::new("birthday")
         .description("Add or remove birthday alerts for members")
-        .default_member_permissions(Permissions::ADMINISTRATOR)
         .add_option(
             CreateCommandOption::new(
                 CommandOptionType::SubCommand,

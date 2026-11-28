@@ -59,18 +59,26 @@ pub fn require_admin(member: &Option<Box<Member>>) -> Result<(), CabbotCommandEr
     let member = member
         .as_ref()
         .ok_or(CabbotCommandError::InsufficientPermissions)?;
-    if let Some(permissions) = member.permissions {
-        if !permissions.administrator()
-            || member.user.id.get()
-                != std::env::var("OWNER_ID")
-                    .unwrap_or_default()
-                    .parse::<u64>()
-                    .unwrap_or(0)
-        {
-            return Err(CabbotCommandError::InsufficientPermissions);
-        }
-    } else {
-        return Err(CabbotCommandError::InsufficientPermissions);
+    if member.permissions.is_some_and(|p| p.administrator()) {
+        return Ok(());
     }
-    Ok(())
+
+    let owner_id = match std::env::var("OWNER_ID") {
+        Ok(value) => match value.parse::<u64>() {
+            Ok(id) if id != 0 => Some(UserId::new(id)),
+            _ => {
+                log::warn!("OWNER_ID is not a valid Discord user ID");
+                None
+            }
+        },
+        Err(error) => {
+            log::warn!("OWNER_ID is unavailable: {error}");
+            None
+        }
+    };
+    if member.permissions.is_some_and(|p| p.administrator()) || owner_id == Some(member.user.id) {
+        Ok(())
+    } else {
+        Err(CabbotCommandError::InsufficientPermissions)
+    }
 }
