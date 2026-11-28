@@ -20,7 +20,12 @@ pub fn write_lock<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
 
 static DATA_FILE_PATH: &str = "data.json";
 static SETTINGS_FILE_PATH: &str = "settings.json";
-static DATA_DIR: &str = "data";
+
+fn data_dir() -> PathBuf {
+    std::env::var("DATA_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("data"))
+}
 
 // x.y.z versioning
 // z: Update when making backward-compatible or easily fixable changes
@@ -110,9 +115,13 @@ impl Data {
 
     /// Gets the data for a specific guild.
     pub fn get(guild_id: u64) -> io::Result<Self> {
-        let path: PathBuf = [DATA_DIR, &guild_id.to_string(), DATA_FILE_PATH]
-            .iter()
-            .collect();
+        let path: PathBuf = [
+            data_dir(),
+            guild_id.to_string().into(),
+            DATA_FILE_PATH.into(),
+        ]
+        .iter()
+        .collect();
         match std::fs::File::open(&path) {
             Ok(file) => {
                 let mut value: serde_json::Value =
@@ -150,7 +159,7 @@ impl Data {
 
     /// Saves the data for a specific guild synchronously.
     pub fn save(&self, guild_id: u64) -> io::Result<()> {
-        let path: PathBuf = [DATA_DIR, &guild_id.to_string()].iter().collect();
+        let path: PathBuf = [data_dir(), guild_id.to_string().into()].iter().collect();
         std::fs::create_dir_all(&path)?;
         let file = std::fs::File::create(path.join(DATA_FILE_PATH))?;
         serde_json::to_writer_pretty(file, self).map_err(io::Error::other)?;
@@ -205,9 +214,13 @@ impl Migratable for Data {
 
 impl Settings {
     pub fn get(guild_id: u64) -> io::Result<Self> {
-        let path: PathBuf = [DATA_DIR, &guild_id.to_string(), SETTINGS_FILE_PATH]
-            .iter()
-            .collect();
+        let path: PathBuf = [
+            data_dir(),
+            guild_id.to_string().into(),
+            SETTINGS_FILE_PATH.into(),
+        ]
+        .iter()
+        .collect();
         match std::fs::File::open(&path) {
             Ok(file) => {
                 let mut value: serde_json::Value =
@@ -240,7 +253,7 @@ impl Settings {
     }
 
     pub fn save(&self, guild_id: u64) -> io::Result<()> {
-        let path: PathBuf = [DATA_DIR, &guild_id.to_string()].iter().collect();
+        let path: PathBuf = [data_dir(), guild_id.to_string().into()].iter().collect();
         std::fs::create_dir_all(&path)?;
         let file = std::fs::File::create(path.join(SETTINGS_FILE_PATH))?;
         serde_json::to_writer_pretty(file, self).map_err(io::Error::other)?;
@@ -291,7 +304,7 @@ fn migrate_version(value: &mut serde_json::Value, version: &str) -> bool {
 
 fn get_all_guilds() -> io::Result<Vec<u64>> {
     let mut guilds = Vec::new();
-    let entries = match std::fs::read_dir(DATA_DIR) {
+    let entries = match std::fs::read_dir(data_dir()) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(guilds),
         Err(error) => return Err(error),
