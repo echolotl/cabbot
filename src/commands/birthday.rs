@@ -257,8 +257,9 @@ pub async fn run(
                 .iter()
                 .find(|o| o.name == "ephemeral")
                 .ok_or_else(|| CabbotCommandError::MissingOption)?;
-            let ResolvedValue::Boolean(ephemeral) = ephemeral.value else {
-                return Err(CabbotCommandError::InvalidOption);
+            let ephemeral = match ephemeral.value {
+                ResolvedValue::Boolean(ephemeral) => ephemeral,
+                _ => false,
             };
             let birthdays = read_lock(&birthdays)
                 .get(&guild_id)
