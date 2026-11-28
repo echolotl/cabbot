@@ -2,14 +2,17 @@ use log::{debug, info};
 use serenity::{
     all::{
         ChannelType, CommandInteraction, CommandOptionType, Context, CreateInteractionResponse,
-        CreateInteractionResponseMessage, Permissions, ResolvedOption, ResolvedValue,
+        CreateInteractionResponseMessage, ResolvedOption, ResolvedValue,
     },
     builder::{CreateAutocompleteResponse, CreateCommand, CreateCommandOption},
 };
 
 use crate::{
     commands::CabbotCommandError,
-    utils::data::{GuildMutationLocks, Settings, read_lock, write_lock},
+    utils::{
+        data::{GuildMutationLocks, Settings, read_lock, write_lock},
+        discord::require_admin,
+    },
 };
 
 /// SETTINGS COMMAND
@@ -17,7 +20,6 @@ use crate::{
 pub fn register() -> CreateCommand {
     CreateCommand::new("settings")
         .description("Edit various settings for the bot")
-        .default_member_permissions(Permissions::ADMINISTRATOR)
         .add_option(
             CreateCommandOption::new(CommandOptionType::SubCommand, "modify", "Modify a setting")
                 .add_sub_option(
@@ -50,14 +52,7 @@ pub async fn run(
     ctx: &Context,
     interaction: &CommandInteraction,
 ) -> Result<(), CabbotCommandError> {
-    if !interaction
-        .member
-        .as_ref()
-        .and_then(|member| member.permissions)
-        .is_some_and(|permissions| permissions.contains(Permissions::ADMINISTRATOR))
-    {
-        return Err(CabbotCommandError::InsufficientPermissions);
-    }
+    require_admin(&interaction.member)?;
 
     let resolved_options = interaction.data.options();
     let Some(ResolvedOption {
@@ -92,6 +87,7 @@ pub async fn run(
             if !matches!(setting.value, ResolvedValue::String("birthday_channel")) {
                 return Err(CabbotCommandError::UnknownAction);
             }
+
             let value = options
                 .iter()
                 .find(|option| option.name == "value")
