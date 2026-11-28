@@ -1,4 +1,4 @@
-use serenity::all::{Context, User, UserId};
+use serenity::all::{Context, Member, User, UserId};
 
 use crate::commands::CabbotCommandError;
 
@@ -53,4 +53,24 @@ pub async fn user_lookup(
 
     users.sort_by_key(|(index, _)| *index);
     Ok(users.into_iter().map(|(_, user)| user).collect())
+}
+
+pub fn require_admin(member: &Option<Box<Member>>) -> Result<(), CabbotCommandError> {
+    let member = member
+        .as_ref()
+        .ok_or(CabbotCommandError::InsufficientPermissions)?;
+    if let Some(permissions) = member.permissions {
+        if !permissions.administrator()
+            || member.user.id.get()
+                != std::env::var("OWNER_ID")
+                    .unwrap_or_default()
+                    .parse::<u64>()
+                    .unwrap_or(0)
+        {
+            return Err(CabbotCommandError::InsufficientPermissions);
+        }
+    } else {
+        return Err(CabbotCommandError::InsufficientPermissions);
+    }
+    Ok(())
 }

@@ -11,6 +11,7 @@ pub enum CabbotCommandError {
     InvalidUser,
     InvalidDate,
     InvalidTextChannel,
+    InvalidOption,
     GuildOnly,
     WrongChannel(u64),
     MissingOption,
@@ -47,6 +48,12 @@ impl std::fmt::Display for CabbotCommandError {
             CabbotCommandError::InvalidUser => write!(f, "I don't know who that user is..."),
             CabbotCommandError::InvalidDate => {
                 write!(f, "That doesn't seem right... make sure it's a valid date!")
+            }
+            CabbotCommandError::InvalidOption => {
+                write!(
+                    f,
+                    "That doesn't seem right... make sure you provide a valid option!"
+                )
             }
             CabbotCommandError::InvalidTextChannel => {
                 write!(f, "I don't think that's a channel in this server...")

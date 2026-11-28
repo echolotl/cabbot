@@ -12,7 +12,7 @@ use crate::{
     commands::CabbotCommandError,
     utils::{
         data::{Birthday, Data, GuildMutationLocks, Settings, read_lock, write_lock},
-        discord::user_lookup,
+        discord::{require_admin, user_lookup},
     },
 };
 
@@ -84,11 +84,21 @@ pub fn register() -> CreateCommand {
                 .required(true),
             ),
         )
-        .add_option(CreateCommandOption::new(
-            CommandOptionType::SubCommand,
-            "list",
-            "List all birthday alerts for members",
-        ))
+        .add_option(
+            CreateCommandOption::new(
+                CommandOptionType::SubCommand,
+                "list",
+                "List all birthday alerts for members",
+            )
+            .add_sub_option(
+                CreateCommandOption::new(
+                    CommandOptionType::Boolean,
+                    "ephemeral",
+                    "Whether it should be sent as an ephemeral message only visible to you",
+                )
+                .required(false),
+            ),
+        )
 }
 
 /// Runs the actual birthday command.
@@ -126,7 +136,7 @@ pub async fn run(
 
     match *subcommand_name {
         "add" => {
-            require_admin(interaction.member.as_ref().and_then(|m| m.permissions))?;
+            require_admin(&interaction.member)?;
             let user = options
                 .iter()
                 .find(|option| option.name == "user")
@@ -198,7 +208,7 @@ pub async fn run(
             Ok(())
         }
         "remove" => {
-            require_admin(interaction.member.as_ref().and_then(|m| m.permissions))?;
+            require_admin(&interaction.member)?;
             let user = options
                 .iter()
                 .find(|option| option.name == "user")
@@ -244,7 +254,13 @@ pub async fn run(
             Ok(())
         }
         "list" => {
-            debug!("Listing birthdays for guild {guild_id}");
+            let ephemeral = options
+                .iter()
+                .find(|o| o.name == "ephemeral")
+                .ok_or_else(|| CabbotCommandError::MissingOption)?;
+            let ResolvedValue::Boolean(ephemeral) = ephemeral.value else {
+                return Err(CabbotCommandError::InvalidOption);
+            };
             let birthdays = read_lock(&birthdays)
                 .get(&guild_id)
                 .cloned()
@@ -252,18 +268,27 @@ pub async fn run(
                 .unwrap_or_else(|| Data::get(guild_id))
                 .map_err(CabbotCommandError::unknown)?
                 .birthdays;
-            // Don't let the user list birthdays in any other channel than the birthday channel
-            let birthday_channel = read_lock(&settings)
-                .get(&guild_id)
-                .map(|guild_settings| guild_settings.birthday_channel)
-                .unwrap_or_else(|| Settings::default().birthday_channel);
-            if interaction.channel_id.get() != birthday_channel {
-                return Err(CabbotCommandError::WrongChannel(birthday_channel));
+
+            if ephemeral {
+                interaction
+                    .defer_ephemeral(ctx)
+                    .await
+                    .map_err(CabbotCommandError::response_failed)?;
+            } else {
+                // Don't let the user list birthdays in any other channel than the birthday channel
+                let birthday_channel = read_lock(&settings)
+                    .get(&guild_id)
+                    .map(|guild_settings| guild_settings.birthday_channel)
+                    .unwrap_or_else(|| Settings::default().birthday_channel);
+                if interaction.channel_id.get() != birthday_channel && !ephemeral {
+                    return Err(CabbotCommandError::WrongChannel(birthday_channel));
+                }
+                interaction
+                    .defer(ctx)
+                    .await
+                    .map_err(CabbotCommandError::response_failed)?;
             }
-            interaction
-                .defer(ctx)
-                .await
-                .map_err(CabbotCommandError::response_failed)?;
+
             let message = list(ctx, birthdays).await?;
             interaction
                 .edit_response(ctx, EditInteractionResponse::new().content(message))
@@ -272,14 +297,6 @@ pub async fn run(
             Ok(())
         }
         _ => return Err(CabbotCommandError::UnknownAction),
-    }
-}
-
-fn require_admin(permissions: Option<Permissions>) -> Result<(), CabbotCommandError> {
-    if permissions.is_some_and(|permissions| permissions.contains(Permissions::ADMINISTRATOR)) {
-        Ok(())
-    } else {
-        Err(CabbotCommandError::InsufficientPermissions)
     }
 }
 
