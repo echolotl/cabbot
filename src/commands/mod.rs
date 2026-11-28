@@ -2,6 +2,7 @@ use log::error;
 
 pub mod about;
 pub mod birthday;
+pub mod reload;
 pub mod settings;
 
 /// Errors that can occur when performing command actions.

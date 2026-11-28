@@ -5,7 +5,7 @@ use serenity::{
         CommandInteraction, CommandOptionType, Context, CreateInteractionResponse,
         CreateInteractionResponseMessage, Permissions, ResolvedOption, ResolvedValue,
     },
-    builder::{CreateCommand, CreateCommandOption},
+    builder::{CreateCommand, CreateCommandOption, EditInteractionResponse},
 };
 
 use crate::{
@@ -260,14 +260,13 @@ pub async fn run(
             if interaction.channel_id.get() != birthday_channel {
                 return Err(CabbotCommandError::WrongChannel(birthday_channel));
             }
+            interaction
+                .defer(ctx)
+                .await
+                .map_err(CabbotCommandError::response_failed)?;
             let message = list(ctx, birthdays).await?;
             interaction
-                .create_response(
-                    ctx,
-                    CreateInteractionResponse::Message(
-                        CreateInteractionResponseMessage::new().content(message),
-                    ),
-                )
+                .edit_response(ctx, EditInteractionResponse::new().content(message))
                 .await
                 .map_err(CabbotCommandError::response_failed)?;
             Ok(())

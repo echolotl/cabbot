@@ -22,6 +22,7 @@ fn commands_to_register() -> Vec<CreateCommand> {
         commands::birthday::register(),
         commands::settings::register(),
         commands::about::register(),
+        commands::reload::register(),
     ]
 }
 
@@ -34,12 +35,14 @@ impl EventHandler for Cabbot {
             Interaction::Command(command) => {
                 info!(
                     "{} command ran by user {}",
-                    format!("/{}", command.data.name).bright_yellow(), command.user.name
+                    format!("/{}", command.data.name).bright_yellow(),
+                    command.user.name
                 );
                 let result = match command.data.name.as_str() {
                     "birthday" => commands::birthday::run(&ctx, &command).await,
                     "settings" => commands::settings::run(&ctx, &command).await,
                     "about" => commands::about::run(&ctx, &command).await,
+                    "reload" => commands::reload::run(&ctx, &command).await,
                     _ => Err(CabbotCommandError::UnknownAction),
                 };
                 if let Err(error) = result {
@@ -60,7 +63,10 @@ impl EventHandler for Cabbot {
     }
 
     async fn ready(&self, ctx: Context, ready: serenity::model::gateway::Ready) {
-        info!("{} is connected!", ready.user.name.to_string().bright_yellow());
+        info!(
+            "{} is connected!",
+            ready.user.name.to_string().bright_yellow()
+        );
         let mut guilds_set: usize = 0;
         for guild in ready.guilds {
             if let Err(error) = guild
@@ -101,36 +107,44 @@ impl EventHandler for Cabbot {
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
-    fern::Dispatch::new().level(log::LevelFilter::Warn).level_for("cabbot", if cfg!(debug_assertions) {
-        log::LevelFilter::Trace
-    } else {
-        log::LevelFilter::Info
-    }).format(|out, message, record| {
-        out.finish(format_args!(
-            "{} [{}] {}",
-            format_log_header(record.level()),
-            record.module_path().unwrap_or("").bright_black(),
-            message
-        ))
-    })
-    .chain(
-        fern::Dispatch::new()
-            .filter(|metadata| metadata.level() == log::Level::Error)
-            .chain(std::io::stderr()),
-    )
-    .chain(
-        fern::Dispatch::new()
-            .filter(|metadata| metadata.level() != log::Level::Error)
-            .chain(std::io::stdout()),
-    )
-    .apply()
-    .unwrap();
+    fern::Dispatch::new()
+        .level(log::LevelFilter::Warn)
+        .level_for(
+            "cabbot",
+            if cfg!(debug_assertions) {
+                log::LevelFilter::Trace
+            } else {
+                log::LevelFilter::Info
+            },
+        )
+        .format(|out, message, record| {
+            out.finish(format_args!(
+                "{} [{}{}{}] {}",
+                format_log_header(record.level()),
+                record.module_path().unwrap_or("").bright_black(),
+                "@".bright_black(),
+                record.line().unwrap_or(0).to_string().bright_black(),
+                message
+            ))
+        })
+        .chain(
+            fern::Dispatch::new()
+                .filter(|metadata| metadata.level() == log::Level::Error)
+                .chain(std::io::stderr()),
+        )
+        .chain(
+            fern::Dispatch::new()
+                .filter(|metadata| metadata.level() != log::Level::Error)
+                .chain(std::io::stdout()),
+        )
+        .apply()
+        .unwrap();
     info!("Starting Cabbot!");
     let discord_token = env::var("DISCORD_TOKEN").unwrap_or_else(|error| {
         error!("DISCORD_TOKEN is unavailable: {error}");
         panic!("DISCORD_TOKEN must be set");
     });
-    info!("Loading settings and  data...");
+    info!("Loading settings and data...");
     let data = Arc::new(RwLock::new(Data::get_all().unwrap_or_else(|error| {
         error!("Failed to load data: {error}");
         panic!("Failed to load data");

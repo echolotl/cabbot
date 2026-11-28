@@ -109,12 +109,12 @@ fn duration_until_next_hour() -> Duration {
     }
 }
 
-async fn check_and_announce_birthdays(
+pub(crate) async fn check_and_announce_birthdays(
     data: &Data,
     http: Arc<Http>,
     channel: ChannelId,
     date: NaiveDate,
-) {
+) -> bool {
     // Feb. 29 birthdays are treated as Feb. 28 in non-leap years.
     fn is_birthday(date: NaiveDate, month: u32, day: u32) -> bool {
         (date.month(), date.day()) == (month, day)
@@ -122,6 +122,7 @@ async fn check_and_announce_birthdays(
                 && (date.month(), date.day()) == (2, 28)
                 && NaiveDate::from_ymd_opt(date.year(), 2, 29).is_none()
     }
+    let mut found = false;
     for Birthday {
         user_id,
         month,
@@ -131,6 +132,7 @@ async fn check_and_announce_birthdays(
         if !is_birthday(date, *month, *day) {
             continue;
         }
+        found = true;
         let user = UserId::new(*user_id);
         let message = CreateMessage::new()
             .content(format!("It's <@{user_id}>'s birthday!!!! 🎉🎉🎉"))
@@ -141,4 +143,5 @@ async fn check_and_announce_birthdays(
             info!("Sent birthday announcement for user {user_id}");
         }
     }
+    found
 }
