@@ -253,13 +253,13 @@ pub async fn run(
             Ok(())
         }
         "list" => {
-            let ephemeral = options
-                .iter()
-                .find(|o| o.name == "ephemeral")
-                .ok_or_else(|| CabbotCommandError::MissingOption)?;
-            let ephemeral = match ephemeral.value {
-                ResolvedValue::Boolean(ephemeral) => ephemeral,
-                _ => false,
+            let ephemeral = options.iter().find(|o| o.name == "ephemeral");
+            let ephemeral = match ephemeral {
+                Some(option) => match option.value {
+                    ResolvedValue::Boolean(ephemeral) => ephemeral,
+                    _ => false,
+                },
+                None => false,
             };
             let birthdays = read_lock(&birthdays)
                 .get(&guild_id)
